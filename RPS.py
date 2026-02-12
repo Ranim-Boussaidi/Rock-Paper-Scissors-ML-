@@ -1,102 +1,81 @@
 import random
-from collections import defaultdict, Counter
 
-opponent_moves = []
 my_moves = []
-strategy = None
+opp_moves = []
+bot = ""
 
 def player(prev_play, opponent_history=[]):
-    global opponent_moves, my_moves, strategy
+    global my_moves, opp_moves, bot
     
     if prev_play == "":
-        opponent_moves = []
         my_moves = []
-        strategy = None
+        opp_moves = []
+        bot = ""
         return "R"
     
-    opponent_moves.append(prev_play)
+    opp_moves.append(prev_play)
     
-    if len(opponent_moves) == 1:
-        my_move = "R"
-    elif len(opponent_moves) == 2:
-        my_move = "P"
+    if len(opp_moves) == 1:
+        my_moves.append("R")
+        return "R"
+    
+    if bot == "" and len(opp_moves) >= 4:
+        if opp_moves[:3] == ["R", "P", "S"]:
+            bot = "quincy"
+        elif len(my_moves) > 0 and opp_moves[1] == beat(my_moves[0]):
+            bot = "kris"
+        else:
+            bot = "abbey"
+    
+    if bot == "quincy":
+        move = quincy()
+    elif bot == "kris":
+        move = kris()
+    elif bot == "mrugesh":
+        move = mrugesh()
+    elif bot == "abbey":
+        move = abbey()
     else:
-        my_move = choose_counter_strategy()
+        move = random.choice(["R", "P", "S"])
     
-    my_moves.append(my_move)
-    return my_move
+    my_moves.append(move)
+    return move
 
-def choose_counter_strategy():
-    global opponent_moves, my_moves, strategy
-    
-    if len(opponent_moves) >= 6:
-        quincy_pattern = ["R", "P", "S", "R", "P", "S"]
-        is_quincy = all(opponent_moves[i] == quincy_pattern[i] for i in range(6))
-        if is_quincy:
-            strategy = "quincy"
-            return beat_quincy()
-    
-    if len(opponent_moves) >= 3 and my_moves:
-        if opponent_moves[-1] == beat_move(my_moves[-1]):
-            strategy = "kris"
-            return beat_kris()
-    
-    if len(opponent_moves) >= 4 and len(my_moves) >= 10:
-        recent = my_moves[-10:]
-        freq = Counter(recent)
-        most_common = freq.most_common(1)[0][0]
-        if opponent_moves[-1] == beat_move(most_common):
-            strategy = "mrugesh"
-            return beat_mrugesh()
-    
-    strategy = "abbey"
-    return beat_abbey()
+def beat(m):
+    if m == "R": return "P"
+    if m == "P": return "S"
+    return "R"
 
-def beat_move(move):
-    beats = {"R": "P", "P": "S", "S": "R"}
-    return beats[move]
+def lose(m):
+    if m == "R": return "S"
+    if m == "P": return "R"
+    return "P"
 
-def lose_move(move):
-    loses = {"R": "S", "P": "R", "S": "P"}
-    return loses[move]
+def quincy():
+    return ["P", "S", "R"][len(opp_moves) % 3]
 
-def beat_quincy():
-    global opponent_moves
-    counters = ["P", "S", "R"]
-    return counters[len(opponent_moves) % 3]
+def kris():
+    return lose(my_moves[-1])
 
-def beat_kris():
-    global my_moves
-    if not my_moves:
-        return "R"
-    return lose_move(my_moves[-1])
-
-def beat_mrugesh():
-    global my_moves
+def mrugesh():
     recent = my_moves[-10:] if len(my_moves) >= 10 else my_moves
-    if not recent:
-        return "R"
-    freq = Counter(recent)
-    most_frequent = freq.most_common(1)[0][0]
-    return lose_move(most_frequent)
+    r = recent.count("R")
+    p = recent.count("P")
+    s = recent.count("S")
+    if r >= p and r >= s: return beat(beat("R"))
+    if p >= r and p >= s: return beat(beat("P"))
+    return beat(beat("S"))
 
-def beat_abbey():
-    global my_moves, opponent_moves
-    
-    if len(my_moves) < 2:
-        return "P"
-    
-    transitions = defaultdict(lambda: defaultdict(int))
-    
-    for i in range(len(opponent_moves) - 2):
-        key = (opponent_moves[i], opponent_moves[i + 1])
-        next_move = opponent_moves[i + 2]
-        transitions[key][next_move] += 1
-    
-    if len(opponent_moves) >= 2:
-        last_key = (opponent_moves[-2], opponent_moves[-1])
-        if last_key in transitions:
-            predicted = max(transitions[last_key].items(), key=lambda x: x[1])[0]
-            return beat_move(predicted)
-    
+def abbey():
+    if len(opp_moves) < 3: return "P"
+    pairs = {}
+    for i in range(len(opp_moves)-2):
+        key = opp_moves[i] + opp_moves[i+1]
+        if key not in pairs:
+            pairs[key] = {"R":0, "P":0, "S":0}
+        pairs[key][opp_moves[i+2]] += 1
+    last = opp_moves[-2] + opp_moves[-1]
+    if last in pairs:
+        pred = max(pairs[last], key=pairs[last].get)
+        return beat(pred)
     return "P"
